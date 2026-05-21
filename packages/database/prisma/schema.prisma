@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  MENTOR
+  ADMIN
+}
+
+enum Category {
+  GENERAL
+  OBC
+  SC
+  ST
+  EWS
+}
+
+enum QualificationLevel {
+  TENTH
+  TWELFTH
+  DIPLOMA
+  GRADUATE
+  POSTGRADUATE
+  PHD
+}
+
+enum ExamCategory {
+  SSC
+  UPSC
+  BANKING
+  RAILWAY
+  DEFENCE
+  TEACHING
+  PSU
+  STATE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  TRIAL
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String?
+  name         String?
+  role         UserRole @default(STUDENT)
+  locale       String   @default("en")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile       Profile?
+  subscriptions Subscription[]
+  resumes       Resume[]
+  eligibility   EligibilityResult[]
+  predictions   Prediction[]
+  rejections    RejectionEntry[]
+  syllabus      UserSyllabusProgress[]
+}
+
+model State {
+  id       String    @id @default(cuid())
+  code     String    @unique
+  name     String
+  profiles Profile[]
+}
+
+model Profile {
+  id              String             @id @default(cuid())
+  userId          String             @unique
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth     DateTime?
+  gender          String?
+  category        Category           @default(GENERAL)
+  pwdStatus       Boolean            @default(false)
+  exServiceman    Boolean            @default(false)
+  domicileStateId String?
+  domicileState   State?             @relation(fields: [domicileStateId], references: [id])
+  highestQual     QualificationLevel @default(GRADUATE)
+  stream          String?
+  graduationYear  Int?
+  percentage      Float?
+  experienceYears Float              @default(0)
+  completeness    Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  skills ProfileSkill[]
+}
+
+model ProfileSkill {
+  id        String  @id @default(cuid())
+  profileId String
+  profile   Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+
+  @@unique([profileId, name])
+}
+
+model Exam {
+  id             String       @id @default(cuid())
+  slug           String       @unique
+  name           String
+  conductingBody String?
+  category       ExamCategory
+  description    String?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  notifications ExamNotification[]
+  eligibility   EligibilityResult[]
+  predictions   Prediction[]
+  syllabus      SyllabusTopic[]
+}
+
+model ExamNotification {
+  id              String    @id @default(cuid())
+  examId          String
+  exam            Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  year            Int
+  notificationUrl String?
+  applyStart      DateTime?
+  applyEnd        DateTime?
+  examDate        DateTime?
+  vacancies       Int?
+  createdAt       DateTime  @default(now())
+}
+
+model EligibilityResult {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examId       String
+  exam         Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  isEligible   Boolean
+  confidence   Float
+  failedRules  Json?
+  passedRules  Json?
+  computedAt   DateTime @default(now())
+
+  @@index([userId, computedAt(sort: Desc)])
+  @@index([userId, examId])
+}
+
+model Resume {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName   String
+  filePath   String
+  mimeType   String
+  parsedText String?
+  createdAt  DateTime @default(now())
+
+  analyses ResumeAnalysis[]
+}
+
+model ResumeAnalysis {
+  id               String   @id @default(cuid())
+  resumeId         String
+  resume           Resume   @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  atsScore         Int
+  rejectionRisk    Float
+  formattingIssues Json
+  grammarIssues    Json
+  missingSkills    Json
+  suggestions      Json
+  hrPerception     String?
+  createdAt        DateTime @default(now())
+}
+
+model Prediction {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examId            String
+  exam              Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  overallChance     Float
+  stageRisks        Json
+  cutoffProbability Float
+  competitionIndex  Float
+  factors           Json
+  createdAt         DateTime @default(now())
+
+  @@index([userId, examId, createdAt(sort: Desc)])
+}
+
+model RejectionEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examName   String?
+  stage      String?
+  reasonText String?
+  createdAt  DateTime @default(now())
+}
+
+model Plan {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  priceInr  Int
+  features  Json
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId           String
+  plan             Plan               @relation(fields: [planId], references: [id])
+  status           SubscriptionStatus @default(TRIAL)
+  currentPeriodEnd DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
+
+model SyllabusTopic {
+  id       String  @id @default(cuid())
+  examId   String
+  exam     Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  title    String
+  order    Int     @default(0)
+  parentId String?
+
+  progress UserSyllabusProgress[]
+}
+
+model UserSyllabusProgress {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicId   String
+  topic     SyllabusTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  completed Boolean       @default(false)
+  updatedAt DateTime      @updatedAt
+
+  @@unique([userId, topicId])
+}

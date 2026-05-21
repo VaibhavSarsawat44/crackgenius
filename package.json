@@ -1,0 +1,18 @@
+{
+  "name": "crackgenius",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@crackgenius/web",
+    "build": "npm run build --workspace=@crackgenius/web",
+    "db:generate": "npm run generate --workspace=@crackgenius/database",
+    "db:migrate": "npm run migrate --workspace=@crackgenius/database",
+    "db:seed": "npm run seed --workspace=@crackgenius/database",
+    "db:push": "npm run push --workspace=@crackgenius/database",
+    "setup": "npm run db:generate && npm run db:push && npm run db:seed"
+  }
+}
